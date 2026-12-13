@@ -24,7 +24,7 @@ type CombinedClaims struct {
 	jwt.RegisteredClaims
 }
 
-const ExpirationPeriod = 24 * time.Hour
+const ExpirationPeriod = 7 * 24 * time.Hour
 
 func NewSignedJwt(userId int) (string, error) {
 	now := time.Now()

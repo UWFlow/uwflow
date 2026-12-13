@@ -45,3 +45,24 @@ func TestUserIdFromRequest(t *testing.T) {
 		t.Fatal("accepted empty authorization")
 	}
 }
+
+func TestNewSignedJwtExpiresAfterSevenDays(t *testing.T) {
+	old := env.Global.JwtKey
+	env.Global.JwtKey = []byte("test-signing-key-not-used-outside-tests")
+	t.Cleanup(func() { env.Global.JwtKey = old })
+
+	signed, err := NewSignedJwt(42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims := new(CombinedClaims)
+	if _, err := jwt.ParseWithClaims(signed, claims, globalKey); err != nil {
+		t.Fatal(err)
+	}
+	if claims.IssuedAt == nil || claims.ExpiresAt == nil {
+		t.Fatal("expected issued-at and expiration claims")
+	}
+	if got, want := claims.ExpiresAt.Sub(claims.IssuedAt.Time), 7*24*time.Hour; got != want {
+		t.Errorf("JWT lifetime = %v, want %v", got, want)
+	}
+}
