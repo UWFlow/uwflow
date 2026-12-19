@@ -6,6 +6,7 @@ import DropdownList from 'components/input/DropdownList';
 import MultiSelectButton from 'components/input/MultiSelectButton';
 import RadioButton from 'components/input/RadioButton';
 import { Button } from 'components/ui/button';
+import { FilterChip } from 'components/ui/filter-chip';
 import { SearchFilterState, SearchFilterStateKey } from 'types/Common';
 import {
   formatCourseCode,
@@ -42,6 +43,7 @@ const currentTermString = termCodeToDate(getCurrentTermCode());
 const nextTermString = termCodeToDate(getNextTermCode());
 
 type SearchFilterProps = {
+  subjectOptions: string[];
   profCourses: string[];
   filterState: SearchFilterState;
   setFilterState: Dispatch<SetStateAction<SearchFilterState>>;
@@ -50,6 +52,7 @@ type SearchFilterProps = {
 };
 
 const SearchFilter = ({
+  subjectOptions,
   profCourses,
   filterState,
   setFilterState,
@@ -59,6 +62,7 @@ const SearchFilter = ({
   const theme = useTheme();
 
   const {
+    subjects,
     courseCodes,
     currentTerm,
     nextTerm,
@@ -77,6 +81,15 @@ const SearchFilter = ({
     [setFilterState],
   );
 
+  const availableSubjects = subjectOptions.filter((s) => !subjects.includes(s));
+  const addSubject = (index: number) =>
+    setFilterKeyVal('subjects', [...subjects, availableSubjects[index]]);
+  const removeSubject = (subject: string) =>
+    setFilterKeyVal(
+      'subjects',
+      subjects.filter((s) => s !== subject),
+    );
+
   useEffect(() => {
     if (!currentTerm && !nextTerm) {
       setFilterKeyVal('hasRoomAvailable', false);
@@ -90,8 +103,37 @@ const SearchFilter = ({
       </HeaderButtonWrapper>
       {courseSearch ? (
         <>
+          <div className="mb-lg">
+            <SearchFilterText className="flex items-center">
+              <span className="grow">Subjects</span>
+              {availableSubjects.length > 0 && (
+                <DropdownList
+                  ariaLabel="Add subject"
+                  color={theme.primary}
+                  options={availableSubjects}
+                  placeholder="Add"
+                  searchable
+                  selectedIndex={-1}
+                  onChange={addSubject}
+                />
+              )}
+            </SearchFilterText>
+            <div className="flex flex-wrap gap-sm">
+              {subjects.map((subject) => (
+                <FilterChip
+                  key={subject}
+                  aria-label={`Remove ${subject}`}
+                  selected
+                  onClick={() => removeSubject(subject)}
+                >
+                  {subject}
+                  <X aria-hidden="true" size={14} className="ml-xs" />
+                </FilterChip>
+              ))}
+            </div>
+          </div>
           <SearchFilterSection>
-            <SearchFilterText>Course code</SearchFilterText>
+            <SearchFilterText>Course level</SearchFilterText>
             <MultiSelectButton
               options={courseNumberOptions}
               selected={courseCodes}

@@ -8,7 +8,7 @@ import {
   ExploreQuery,
   ExploreQueryVariables,
 } from 'generated/graphql';
-import { debounce } from 'lodash';
+import { debounce, uniq } from 'lodash';
 import queryString from 'query-string';
 
 import { SEO_DESCRIPTIONS } from 'constants/Messages';
@@ -29,6 +29,7 @@ import {
   ExploreHeaderWrapper,
   ExplorePageWrapper,
 } from './styles/ExplorePage';
+import { getCourseCodes, getSubject } from './courseCodes';
 import SearchFilter from './SearchFilter';
 import SearchResults from './SearchResults';
 
@@ -38,6 +39,7 @@ export const NUM_COURSE_CODE_FILTERS = 5;
 // Serializing and reading back through the SAME names is what keeps filters
 // alive across browser navigation (e.g. /explore -> /course/xyz -> back).
 const FILTER_PARAM = {
+  subjects: 'subjects',
   excludedCourses: 'exclude',
   minCourseRatings: 'minCourseRatings',
   minProfRatings: 'minProfRatings',
@@ -58,6 +60,7 @@ const filterStateToUrlQuery = (sf: SearchFilterState) => {
     .filter((index) => index >= 0);
 
   return {
+    [FILTER_PARAM.subjects]: sf.subjects.length ? sf.subjects : null,
     [FILTER_PARAM.excludedCourses]:
       excludedCourses.length > 0 ? excludedCourses : null,
     [FILTER_PARAM.minCourseRatings]: sf.numCourseRatings || null,
@@ -76,17 +79,24 @@ const filterStateToUrlQuery = (sf: SearchFilterState) => {
 const urlQueryToFilterState = (search: string): SearchFilterState => {
   const pq = queryString.parse(search, { arrayFormat: 'comma' });
 
-  // query-string gives a string for one value and an array for many, so
-  // normalize to an array before reading the excluded course indices.
-  const rawExcluded = pq[FILTER_PARAM.excludedCourses] || [];
+  // query-string gives a string for one value and an array for many.
+  const values = (key: string) => {
+    const value = pq[key] ?? [];
+    return Array.isArray(value) ? value : [value];
+  };
   const courseCodes = Array(NUM_COURSE_CODE_FILTERS).fill(true);
-  ([] as string[]).concat(rawExcluded).forEach((index) => {
+  values(FILTER_PARAM.excludedCourses).forEach((index) => {
     courseCodes[parseInt(index, 10)] = false;
   });
 
   const asNumber = (value: any) => parseInt(value, 10) || 0;
 
   return {
+    subjects: uniq(
+      values(FILTER_PARAM.subjects)
+        .map((subject) => subject.trim().toUpperCase())
+        .filter((subject) => /^[A-Z]+$/.test(subject)),
+    ),
     courseCodes,
     numCourseRatings: asNumber(pq[FILTER_PARAM.minCourseRatings]),
     numProfRatings: asNumber(pq[FILTER_PARAM.minProfRatings]),
@@ -117,7 +127,7 @@ const ExplorePageContent = ({
 }: ExplorePageContentProps) => {
   const location = useLocation();
 
-  const [filterState, setFilterState] = useState<SearchFilterState>(
+  const [filterState, setFilterState] = useState<SearchFilterState>(() =>
     urlQueryToFilterState(location.search),
   );
 
@@ -127,6 +137,16 @@ const ExplorePageContent = ({
     setFilterState((prev) => ({ ...prev, exploreTab: tab }));
   };
   const exploreAll = query === '';
+
+  const subjectOptions = useMemo(() => {
+    if (!data) return [];
+    const courses =
+      'course_search_index' in data
+        ? data.course_search_index
+        : data.search_courses;
+    const subjects = courses.flatMap(getCourseCodes).map(getSubject);
+    return uniq(subjects.filter(Boolean)).sort();
+  }, [data]);
 
   useEffect(() => {
     if (data === undefined) {
@@ -175,15 +195,22 @@ const ExplorePageContent = ({
   useEffect(() => () => syncUrlToHistory.cancel(), [syncUrlToHistory]);
 
   useEffect(() => {
-    const urlQuery = queryString.stringify(filterStateToUrlQuery(filterState), {
-      arrayFormat: 'comma',
-      skipNull: true,
-    });
+    const urlQuery = queryString.stringify(
+      {
+        q: query || null,
+        c: codeSearch ? 't' : null,
+        ...filterStateToUrlQuery(filterState),
+      },
+      {
+        arrayFormat: 'comma',
+        skipNull: true,
+      },
+    );
 
     syncUrlToHistory(
       urlQuery ? `${EXPLORE_PAGE_ROUTE}?${urlQuery}` : EXPLORE_PAGE_ROUTE,
     );
-  }, [filterState, syncUrlToHistory]);
+  }, [filterState, query, codeSearch, syncUrlToHistory]);
 
   return (
     <ExplorePageWrapper>
@@ -213,6 +240,7 @@ const ExplorePageContent = ({
         </Column1>
         <Column2>
           <SearchFilter
+            subjectOptions={subjectOptions}
             profCourses={profCourses}
             filterState={filterState}
             setFilterState={setFilterState}

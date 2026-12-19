@@ -24,3 +24,7 @@ Next, we query for:
   3. All matching course codes.
 
 Once we have the raw results for courses, profs, and course codes, we rerank them by weighting on the number of ratings for each entity and return them.
+
+## Explore subject filter
+
+On the Courses tab, `/explore?subjects=CS,MATH&exclude=0,1,4` shows 300- and 400-level courses in either CS or MATH. The picker gets its options from the current search results, including aliases. Subjects match exactly, so selecting CHE excludes CHEM. Clearing all subjects restores every subject.

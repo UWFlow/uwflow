@@ -20,6 +20,7 @@ export type TextBoxOptions = {
 
 /* Explore Page */
 export type SearchFilterState = {
+  subjects: string[];
   courseCodes: boolean[];
   numCourseRatings: number;
   numProfRatings: number;

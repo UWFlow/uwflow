@@ -129,6 +129,7 @@ const DropdownList = ({
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           onChange(filteredOptions[index].index);
+          setSearchText('');
           setOpen(false);
           triggerRef.current?.focus();
         }}

@@ -20,6 +20,7 @@ import {
 import { getCurrentTermCode, getNextTermCode } from 'utils/Misc';
 
 import { ResultsError, SearchResultsContent } from './styles/SearchResults';
+import { getCourseCodes, getSubject } from './courseCodes';
 import { courseColumns, profColumns } from './ExploreTableData';
 import { RATING_MULTIPLES } from './RatingSlider';
 
@@ -76,15 +77,6 @@ const compare = (a: SortValue, b: SortValue, desc: boolean): number => {
     return desc ? b.localeCompare(a) : a.localeCompare(b);
   }
   return desc ? (a as number) - (b as number) : (b as number) - (a as number);
-};
-
-// Hasura sends a Postgres text[] as a `{a,b}` string or as an array.
-const parseCodes = (codes: unknown): string[] => {
-  if (Array.isArray(codes)) return codes;
-  if (typeof codes === 'string') {
-    return codes.replace(/[{}"]/g, '').split(',').filter(Boolean);
-  }
-  return [];
 };
 
 // A renamed course has interchangeable codes: show the one the user searched
@@ -149,7 +141,7 @@ const SearchResults = ({
       : (data as ExploreQuery).search_profs;
 
     const newCourses: CourseSearchResult[] = allCourses.map((result) => {
-      const codes = [result.code ?? '', ...parseCodes(result.aliases)];
+      const codes = getCourseCodes(result);
       const code = pickDisplayCode(codes, query);
       return {
         id: result.course_id ?? 0,
@@ -198,7 +190,11 @@ const SearchResults = ({
     regexStr =
       regexStr === '' ? 'a^' : `[a-z|A-Z]+(${regexStr.slice(1)})([0-9]*)`;
     return new RegExp(regexStr);
-  }, [filterState]);
+  }, [filterState.courseCodes]);
+
+  const selectedSubjects = new Set(filterState.subjects);
+  const matchesSubject = (code: string) =>
+    selectedSubjects.has(getSubject(code));
 
   const filteredCourses = courses
     ? courses.filter((course) => {
@@ -238,6 +234,9 @@ const SearchResults = ({
 
         // A course is shown only if it passes every active filter
         return (
+          (selectedSubjects.size === 0 ||
+            matchesSubject(course.code) ||
+            course.otherCodes.some(matchesSubject)) &&
           matchesCodePattern &&
           meetsRatingThreshold &&
           isOfferedInCurrentTerm &&
