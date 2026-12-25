@@ -44,6 +44,12 @@ export const initAnalytics = (): void => {
       autocapture: false,
       // Honour the browser Do-Not-Track signal.
       respect_dnt: true,
+      session_recording: {
+        // Free Session Replay allowance is 5k recordings/month. Production
+        // traffic is a few thousand sessions/day, so 2% stays under that cap
+        // after Do-Not-Track exclusions. SDK sampleRate overrides project default.
+        sampleRate: 0.02,
+      },
     });
     enabled = true;
   } catch {
