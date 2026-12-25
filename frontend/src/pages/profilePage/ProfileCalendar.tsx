@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { ApolloQueryResult } from '@apollo/client';
 import {
   GetUserQuery,
@@ -13,11 +14,8 @@ import { useTheme } from 'styled-components';
 import { Calendar, CalendarEvent } from 'components/calendar';
 import Button from 'components/input/Button';
 import DropdownList from 'components/input/DropdownList';
-import {
-  BACKEND_ENDPOINT,
-  CALENDAR_EXPORT_ENDPOINT,
-  GOOGLE_CALENDAR_URL,
-} from 'constants/Api';
+import { BACKEND_ENDPOINT } from 'constants/Api';
+import { CALENDAR_EXPORT_ERROR } from 'constants/Messages';
 import { SCHEDULE_UPLOAD_MODAL } from 'constants/Modal';
 import useModal from 'hooks/useModal';
 import { EventsByDate, ScheduleInterval } from 'types/Common';
@@ -40,6 +38,10 @@ import {
   RecentCalendarText,
   RecentCalendarWrapper,
 } from './styles/ProfileCalendar';
+import {
+  buildCalendarExportUrl,
+  buildGoogleCalendarSubscribeUrl,
+} from './calendarExport';
 
 const getDateRangeString = (start: Moment, end: Moment) => {
   if (start.year() !== end.year()) {
@@ -352,19 +354,23 @@ const ProfileCalendar = ({
   const [openModal, closeModal] = useModal();
   const theme = useTheme();
 
-  const handleCalendarExport = async (download: boolean) => {
-    const response = await fetch(
-      `${BACKEND_ENDPOINT}${CALENDAR_EXPORT_ENDPOINT(secretId)}`,
-    );
-    if (download) {
-      window.location.assign(response.url);
-    } else {
-      // Replace https:// with webcal:// and append random query
-      // parameter to avoid cache issues with Google Calendar
-      const calendarUrl = response.url
-        .replace(/^https:\/\//, 'webcal://')
-        .concat(`?noCache=${randString()}`);
-      window.open(`${GOOGLE_CALENDAR_URL}${calendarUrl}`, '_blank');
+  const handleCalendarExport = (download: boolean) => {
+    try {
+      const calendarUrl = buildCalendarExportUrl({
+        backendEndpoint: BACKEND_ENDPOINT,
+        secretId,
+        origin: window.location.origin,
+      });
+      if (download) {
+        window.location.assign(calendarUrl);
+        return;
+      }
+      window.open(
+        buildGoogleCalendarSubscribeUrl(calendarUrl, randString()),
+        '_blank',
+      );
+    } catch {
+      toast(CALENDAR_EXPORT_ERROR);
     }
   };
 

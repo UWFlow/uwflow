@@ -82,6 +82,9 @@ export const SHORTLIST_ERROR =
 export const REVIEW_ERROR =
   'Sorry, we couldn’t post your review – try again in a few minutes.';
 
+export const CALENDAR_EXPORT_ERROR =
+  'Sorry, we couldn’t export your calendar – try again in a few minutes.';
+
 export const EMAIL_ERROR =
   'Sorry, we couldn’t update your email – try again in a few minutes.';
 
